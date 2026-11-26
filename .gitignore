@@ -1,0 +1,14 @@
+# Python / Virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment & secrets (Cicada rule: never commit API keys)
+.env
+
+# Runtime data / uploads
+uploads/
+*.log
