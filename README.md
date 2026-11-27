@@ -32,14 +32,52 @@ A production-ready **Python FastAPI + MongoDB + Google Gemini** backend inspired
 
 ### 1. Prerequisites
 - Python 3.11+
-- Local MongoDB running on `mongodb://localhost:27017`
+- Local MongoDB running on `mongodb://localhost:27017` (falls back to in-memory storage automatically if `MONGODB_FALLBACK_IN_MEMORY=true`)
+- A Google Gemini API Key
 
-### 2. Install & Run
+### 2. Create & Activate Virtual Environment (`venv`)
+
+**Windows (PowerShell):**
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run.py
+cd real-time-translation
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+*(If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first, or use Command Prompt: `.\.venv\Scripts\activate.bat`)*
+
+**macOS / Linux:**
+```bash
+cd real-time-translation
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
+### 3. Install Requirements
+With the virtual environment activated:
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+Copy `.env.example` to `.env` and add your `GEMINI_API_KEY`:
+```powershell
+Copy-Item .env.example .env
+```
+
+### 5. Start the Backend Server
+```powershell
+# Recommended on Windows (ensures .venv is used even if Conda base is active):
+.\.venv\Scripts\python.exe run.py
+```
+Or when `.venv` is active in your shell:
+```bash
+python run.py
+# or directly with Uvicorn:
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+- **Server Base URL**: http://localhost:8000
 - **Interactive Swagger UI**: http://localhost:8000/docs
 - **Health & Live Gemini Check**: http://localhost:8000/api/v1/health/ai-check
 

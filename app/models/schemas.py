@@ -406,3 +406,53 @@ class ShareCreateRequest(BaseModel):
 
 class ShareUnlockRequest(BaseModel):
     password: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# User Authentication Schemas (Unique Email + Username + Password)
+# ---------------------------------------------------------------------------
+
+import re
+
+_EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
+
+
+class UserSignupRequest(BaseModel):
+    username: str = Field(..., min_length=2, max_length=50)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=6, max_length=128)
+
+    def model_post_init(self, __context: Any) -> None:
+        clean_email = self.email.strip().lower()
+        if not _EMAIL_REGEX.match(clean_email):
+            raise ValueError("Please enter a valid email address.")
+        object.__setattr__(self, "email", clean_email)
+        clean_user = self.username.strip()
+        if len(clean_user) < 2:
+            raise ValueError("Username must be at least 2 characters.")
+        object.__setattr__(self, "username", clean_user)
+
+
+class UserLoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    def model_post_init(self, __context: Any) -> None:
+        clean_email = self.email.strip().lower()
+        if not _EMAIL_REGEX.match(clean_email):
+            raise ValueError("Please enter a valid email address.")
+        object.__setattr__(self, "email", clean_email)
+
+
+class UserPublic(BaseModel):
+    id: str
+    username: str
+    email: str
+    createdAt: datetime
+
+
+class AuthTokenResponse(BaseModel):
+    accessToken: str
+    tokenType: str = "bearer"
+    expiresIn: int
+    user: UserPublic

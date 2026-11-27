@@ -59,7 +59,11 @@ class DatabaseManager:
     async def _ensure_indexes(self) -> None:
         if self.db is None:
             return
+        await self.db["users"].create_index("id", unique=True)
+        await self.db["users"].create_index("email", unique=True)
+
         await self.db["sessions"].create_index("id", unique=True)
+        await self.db["sessions"].create_index("userId")
         await self.db["sessions"].create_index([("startedAt", -1)])
         await self.db["sessions"].create_index("endedAt")
 

@@ -9,6 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.security import get_optional_current_user
 from app.models.schemas import (
     AddUtteranceRequest,
     ApplyFixRequest,
@@ -66,8 +67,10 @@ async def _background_refresh_notes(session_id: str, db: AsyncIOMotorDatabase) -
 async def create_session(
     req: SessionCreateRequest,
     db: AsyncIOMotorDatabase = Depends(get_db),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ) -> SessionRecord:
-    return await SessionRepository(db).create_session(req)
+    uid = current_user["id"] if current_user else None
+    return await SessionRepository(db).create_session(req, user_id=uid)
 
 
 @router.get("")
@@ -76,9 +79,11 @@ async def list_sessions(
     skip: int = Query(default=0, ge=0),
     activeOnly: bool = Query(default=False),
     db: AsyncIOMotorDatabase = Depends(get_db),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ) -> Dict[str, Any]:
+    uid = current_user["id"] if current_user else None
     items = await SessionRepository(db).list_sessions(
-        limit=limit, skip=skip, active_only=activeOnly
+        limit=limit, skip=skip, active_only=activeOnly, user_id=uid
     )
     return {"count": len(items), "sessions": items}
 

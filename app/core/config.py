@@ -190,6 +190,9 @@ class Settings(BaseSettings):
     primary_languages: str = Field(default="ja,en", alias="PRIMARY_LANGUAGES")
     auto_notes_line_interval: int = Field(default=6, alias="AUTO_NOTES_LINE_INTERVAL")
 
+    jwt_secret_key: str = Field(default="cicada-local-dev-jwt-signing-key-change-in-prod", alias="JWT_SECRET_KEY")
+    jwt_expire_minutes: int = Field(default=10080, alias="JWT_EXPIRE_MINUTES")
+
     @property
     def primary_language_list(self) -> List[str]:
         langs = [x.strip().lower() for x in self.primary_languages.split(",") if x.strip()]

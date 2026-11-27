@@ -42,7 +42,9 @@ class SessionRepository:
     def __init__(self, db: AsyncIOMotorDatabase) -> None:
         self.col = db["sessions"]
 
-    async def create_session(self, req: SessionCreateRequest) -> SessionRecord:
+    async def create_session(
+        self, req: SessionCreateRequest, user_id: Optional[str] = None
+    ) -> SessionRecord:
         now = utc_now()
         sid = f"ses_{now.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
         title = (req.title or "").strip()
@@ -67,6 +69,8 @@ class SessionRepository:
         )
         doc = record.model_dump(mode="json", by_alias=True)
         doc["_undoStack"] = []
+        if user_id:
+            doc["userId"] = user_id
         await self.col.insert_one(doc)
         return record
 
@@ -88,9 +92,15 @@ class SessionRepository:
         return SessionRecord.model_validate(doc)
 
     async def list_sessions(
-        self, limit: int = 50, skip: int = 0, active_only: bool = False
+        self,
+        limit: int = 50,
+        skip: int = 0,
+        active_only: bool = False,
+        user_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         query: Dict[str, Any] = {"endedAt": None} if active_only else {}
+        if user_id:
+            query["userId"] = user_id
         cursor = (
             self.col.find(query, {"_id": 0, "_undoStack": 0})
             .sort("startedAt", -1)
