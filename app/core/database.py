@@ -61,6 +61,16 @@ class DatabaseManager:
             return
         await self.db["users"].create_index("id", unique=True)
         await self.db["users"].create_index("email", unique=True)
+        await self.db["users"].create_index("role")
+        # Ensure any existing user records in MongoDB have an explicit `role: "user"` field
+        await self.db["users"].update_many(
+            {"role": {"$exists": False}},
+            {"$set": {"role": "user", "isActive": True, "preferredLanguage": "en"}},
+        )
+
+        await self.db["meetings"].create_index("id", unique=True)
+        await self.db["meetings"].create_index("roomCode", unique=True)
+        await self.db["meetings"].create_index([("createdAt", -1)])
 
         await self.db["sessions"].create_index("id", unique=True)
         await self.db["sessions"].create_index("userId")

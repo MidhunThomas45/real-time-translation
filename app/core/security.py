@@ -147,4 +147,25 @@ async def get_current_user(
             detail="Account no longer exists.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if doc.get("isActive") is False:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is suspended.",
+        )
+    if doc.get("role") not in ("admin", "user"):
+        await db["users"].update_one({"id": doc["id"]}, {"$set": {"role": "user"}})
+        doc["role"] = "user"
+    doc.setdefault("isActive", True)
+    doc.setdefault("preferredLanguage", "en")
     return doc
+
+
+async def require_admin(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges required.",
+        )
+    return current_user

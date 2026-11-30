@@ -8,12 +8,18 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.database import get_db
 from app.core.security import create_access_token, get_current_user
 from app.models.schemas import (
+    AdminUserUpdateRequest,
     AuthTokenResponse,
     UserLoginRequest,
+    UserProfileUpdateRequest,
     UserPublic,
     UserSignupRequest,
 )
-from app.repositories.user_repo import EmailAlreadyExistsError, UserRepository
+from app.repositories.user_repo import (
+    AccountSuspendedError,
+    EmailAlreadyExistsError,
+    UserRepository,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication & Users"])
 
@@ -29,6 +35,7 @@ async def signup(
             username=req.username,
             email=req.email,
             password=req.password,
+            preferred_language=req.preferredLanguage,
         )
     except EmailAlreadyExistsError:
         raise HTTPException(
@@ -51,7 +58,13 @@ async def login(
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> AuthTokenResponse:
     repo = UserRepository(db)
-    user = await repo.authenticate(email=req.email, password=req.password)
+    try:
+        user = await repo.authenticate(email=req.email, password=req.password)
+    except AccountSuspendedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -72,3 +85,22 @@ async def read_current_user(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> UserPublic:
     return UserPublic.model_validate(current_user)
+
+
+@router.patch("/me", response_model=UserPublic)
+async def update_my_profile(
+    req: UserProfileUpdateRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> UserPublic:
+    repo = UserRepository(db)
+    updated = await repo.update_user(
+        current_user["id"],
+        AdminUserUpdateRequest(
+            username=req.username,
+            preferredLanguage=req.preferredLanguage,
+        ),
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return updated

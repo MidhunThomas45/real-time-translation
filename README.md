@@ -73,8 +73,8 @@ Copy-Item .env.example .env
 Or when `.venv` is active in your shell:
 ```bash
 python run.py
-# or directly with Uvicorn:
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+# or directly with Uvicorn (use python -m uvicorn & --reload-dir app on Windows):
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
 ```
 
 - **Server Base URL**: http://localhost:8000

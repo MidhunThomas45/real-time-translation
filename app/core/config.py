@@ -178,9 +178,9 @@ class Settings(BaseSettings):
         alias="GEMINI_API_KEY",
     )
     gemini_vertexai: bool = Field(default=False, alias="GEMINI_VERTEXAI")
-    gemini_fast_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_FAST_MODEL")
-    gemini_notes_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_NOTES_MODEL")
-    gemini_audio_model: str = Field(default="gemini-3.8-flash", alias="GEMINI_AUDIO_MODEL")
+    gemini_fast_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_FAST_MODEL")
+    gemini_notes_model: str = Field(default="gemini-4-hydrogen", alias="GEMINI_NOTES_MODEL")
+    gemini_audio_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_AUDIO_MODEL")
     gemini_tts_model: str = Field(default="gemini-3.8-flash-lite-tts", alias="GEMINI_TTS_MODEL")
     gemini_tts_hq_model: str = Field(default="gemini-3.8-flash-tts", alias="GEMINI_TTS_HQ_MODEL")
     default_tts_voice: str = Field(default="Kore", alias="DEFAULT_TTS_VOICE")

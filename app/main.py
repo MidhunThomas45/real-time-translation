@@ -6,7 +6,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, glossary, health, sessions, shares, translate, voices, ws
+from app.api.routes import admin, auth, glossary, health, meetings, sessions, shares, translate, voices, ws
 from app.core.config import get_settings
 from app.core.database import db_manager
 
@@ -44,11 +44,13 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(admin.router, prefix="/api/v1")
     app.include_router(voices.router, prefix="/api/v1")
     app.include_router(translate.router, prefix="/api/v1")
     app.include_router(sessions.router, prefix="/api/v1")
     app.include_router(glossary.router, prefix="/api/v1")
     app.include_router(shares.router, prefix="/api/v1")
+    app.include_router(meetings.router)
     app.include_router(ws.router)
 
     @app.get("/", tags=["Root"])

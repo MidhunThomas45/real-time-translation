@@ -421,6 +421,7 @@ class UserSignupRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=50)
     email: str = Field(..., min_length=5, max_length=254)
     password: str = Field(..., min_length=6, max_length=128)
+    preferredLanguage: str = Field(default="en", max_length=16)
 
     def model_post_init(self, __context: Any) -> None:
         clean_email = self.email.strip().lower()
@@ -444,10 +445,39 @@ class UserLoginRequest(BaseModel):
         object.__setattr__(self, "email", clean_email)
 
 
+class UserProfileUpdateRequest(BaseModel):
+    username: Optional[str] = Field(default=None, min_length=2, max_length=50)
+    preferredLanguage: Optional[str] = Field(default=None, max_length=16)
+
+
+class AdminUserCreateRequest(UserSignupRequest):
+    role: Literal["admin", "user"] = "user"
+
+
+class AdminUserUpdateRequest(BaseModel):
+    username: Optional[str] = Field(default=None, min_length=2, max_length=50)
+    role: Optional[Literal["admin", "user"]] = None
+    isActive: Optional[bool] = None
+    preferredLanguage: Optional[str] = None
+    newPassword: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
+class PlatformSettingsModel(BaseModel):
+    defaultLanguage: str = "en"
+    defaultVoice: str = "Kore"
+    defaultRegister: JapaneseRegister = "polite"
+    allowGuestJoin: bool = True
+    autoNotesInterval: int = 6
+    announcementBanner: str = ""
+
+
 class UserPublic(BaseModel):
     id: str
     username: str
     email: str
+    role: Literal["admin", "user"] = "user"
+    isActive: bool = True
+    preferredLanguage: str = "en"
     createdAt: datetime
 
 

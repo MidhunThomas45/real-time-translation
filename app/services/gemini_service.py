@@ -120,11 +120,11 @@ class GeminiService:
     """
 
     FALLBACK_MODELS: Tuple[str, ...] = (
-        "gemini-3.8-flash",
-        "gemini-3.7-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash",
         "gemini-3.5-flash-lite",
+        "gemini-4-hydrogen",
+        "gemini-3.1-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
     )
 
     def __init__(self) -> None:
@@ -162,6 +162,17 @@ class GeminiService:
                 ordered.append(fb)
         return ordered
 
+    @staticmethod
+    def _adapt_config_for_model(
+        model_name: str, config: types.GenerateContentConfig
+    ) -> types.GenerateContentConfig:
+        """Flash-Lite models do not accept `thinking_budget`; strip `thinking_config` cleanly."""
+        if "flash-lite" in model_name.lower() and getattr(config, "thinking_config", None) is not None:
+            copied = config.model_copy(deep=True)
+            copied.thinking_config = None
+            return copied
+        return config
+
     async def _generate_with_fallback(
         self,
         *,
@@ -171,12 +182,13 @@ class GeminiService:
     ) -> Tuple[Any, str]:
         last_exc: Optional[Exception] = None
         for model_name in self._candidate_models(requested_model):
+            effective_cfg = self._adapt_config_for_model(model_name, config)
             try:
                 async with self._semaphore:
                     resp = await self.client.aio.models.generate_content(
                         model=model_name,
                         contents=contents,
-                        config=config,
+                        config=effective_cfg,
                     )
                 self._preferred_model = model_name
                 self._preferred_until = time.monotonic() + 90.0
@@ -184,8 +196,32 @@ class GeminiService:
             except Exception as exc:
                 last_exc = exc
                 err_str = str(exc)
-                if any(code in err_str for code in ("503", "429", "404", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
-                    logger.warning("Model %s busy/unavailable (%s); trying next Flash model.", model_name, err_str[:120])
+                # If a model rejects thinking_config with 400 INVALID_ARGUMENT, retry once without it
+                if "400" in err_str and getattr(effective_cfg, "thinking_config", None) is not None:
+                    try:
+                        no_think_cfg = effective_cfg.model_copy(deep=True)
+                        no_think_cfg.thinking_config = None
+                        async with self._semaphore:
+                            resp = await self.client.aio.models.generate_content(
+                                model=model_name,
+                                contents=contents,
+                                config=no_think_cfg,
+                            )
+                        self._preferred_model = model_name
+                        self._preferred_until = time.monotonic() + 90.0
+                        return resp, model_name
+                    except Exception as retry_exc:
+                        last_exc = retry_exc
+                        err_str = str(retry_exc)
+                if any(
+                    code in err_str
+                    for code in ("503", "429", "404", "400", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "INVALID_ARGUMENT")
+                ):
+                    logger.warning(
+                        "Model %s busy/unavailable (%s); trying next model.",
+                        model_name,
+                        err_str[:120],
+                    )
                     continue
                 raise
         assert last_exc is not None
@@ -462,16 +498,20 @@ class GeminiService:
         collected: List[str] = []
         last_exc: Optional[Exception] = None
         for candidate in self._candidate_models():
+            stream_cfg = self._adapt_config_for_model(
+                candidate,
+                types.GenerateContentConfig(
+                    system_instruction=sys_prompt,
+                    temperature=0.15,
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                ),
+            )
             try:
                 async with self._semaphore:
                     stream = await self.client.aio.models.generate_content_stream(
                         model=candidate,
                         contents=text,
-                        config=types.GenerateContentConfig(
-                            system_instruction=sys_prompt,
-                            temperature=0.15,
-                            thinking_config=types.ThinkingConfig(thinking_budget=0),
-                        ),
+                        config=stream_cfg,
                     )
                     async for chunk in stream:
                         piece = chunk.text or ""
@@ -484,7 +524,9 @@ class GeminiService:
                 break
             except Exception as exc:
                 last_exc = exc
-                if not collected and any(c in str(exc) for c in ("503", "429", "404", "UNAVAILABLE")):
+                if not collected and any(
+                    c in str(exc) for c in ("503", "429", "404", "400", "UNAVAILABLE", "INVALID_ARGUMENT")
+                ):
                     continue
                 raise
         if last_exc is not None:
